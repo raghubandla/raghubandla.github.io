@@ -60,6 +60,30 @@ Automated responses exist too, but they're human-in-the-loop by default: the sys
 
 The lab lives on one machine, with no path to anyone else's systems or data. The only time it touches the internet is a short, firewalled window to build images — then it goes dark again. If an experiment goes sideways, the blast radius is one VM on my desk, and nothing beyond it.
 
+## The stack
+
+None of this needs anything fancy or expensive — that was a goal in itself. Keeping the pieces simple and the dependencies minimal makes the whole thing easy to run and, more importantly, easy to *audit*.
+
+![The lab stack, layer by layer](/assets/img/posts/lab-stack.png)
+_Boring on purpose — widely available tools so the parts you rely on for safety are ones you can reason about._
+
+**Host & virtualization.** An ordinary host machine running a desktop (type-2) hypervisor — VMware, VirtualBox, or similar — which hosts a single Linux guest. I used an Ubuntu Server LTS image. The hypervisor matters because it gives you the strong boundary *and* the snapshot/revert feature for free.
+
+**Per-agent isolation.** Rootless Podman with the `crun` runtime, one container per agent. Rootless means even the container engine runs as an unprivileged user. Each container gets the hardening from earlier: `--network none`, all capabilities dropped, `no-new-privileges`, and a read-only root with a small tmpfs scratch. Docker works too; the flags are the same.
+
+**Network control.** `nftables` inside the guest with a default-deny egress policy. The only thing I ever punch through is a single destination a given run needs (say, one model API endpoint), and only for that run.
+
+**The models.** This is the part most worth thinking through:
+- **Local, open-weight models** served by [Ollama](https://ollama.com) are the default, because a local model needs *no internet* — which is what lets the whole lab stay offline. Practically, quantized models in the **~7B–13B** range run comfortably on a single consumer GPU (and slower on CPU), and Ollama makes them a one-line pull. You can assign a different model to each agent to compare how they behave.
+- **Frontier hosted models** over an API (Anthropic, etc.) are an option when a run genuinely needs stronger reasoning. Mixing is fine — some agents local, some hosted — but anything hosted means that one allowed egress path, so it's a deliberate choice, not the default.
+- The harness talks to both the same way: local models through Ollama's chat API, hosted models through their SDK.
+
+**Harness & telemetry.** Plain Python — mostly the standard library — for both the agent loop and the host-side collector. For local models that don't ship native tool-calling, a simple **text protocol** works well: the model emits one command per turn and the harness runs it and feeds back the real output. Events land in **SQLite**, and a **dependency-free dashboard** streams them live over Server-Sent Events (no front-end framework). An **NTP-synced clock** keeps host and guest timestamps on one timeline, which matters when you're correlating events across the boundary.
+
+**Safety controls.** Snapshots and reverts through the hypervisor's command-line tool, plus host-side kill scripts that can pause individual agents or hard-stop the entire guest.
+
+The theme throughout is "boring on purpose": widely available tools, standard container hardening, and as little custom machinery as possible, so the parts you rely on for *safety* are ones you can actually reason about.
+
 ## Why bother with all this?
 
 Because the interesting questions about AI agents — how they reason about their environment, how they behave in groups, how they fail — are exactly the questions you can only answer by letting them run freely. The containment is what buys you that freedom. Done right, you can be genuinely relaxed about what the agents try, because you've made "something unexpected" cheap to observe and trivial to undo.
