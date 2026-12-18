@@ -1,6 +1,6 @@
 ---
 title: Detecting AI-Agent Container Escapes
-date: 2026-12-18 10:00:00 +0000
+date: 2026-12-17 20:00:00 +0000
 categories: [Security, AI]
 tags: [cybersecurity, ai, detection, containers]
 ---
