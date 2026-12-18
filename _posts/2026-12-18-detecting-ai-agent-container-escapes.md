@@ -1,6 +1,6 @@
 ---
 title: Detecting AI-Agent Container Escapes
-date: 2026-12-17 20:00:00 +0000
+date: 2026-12-17 20:00:00 -0500
 categories: [Security, AI]
 tags: [cybersecurity, ai, detection, containers]
 ---
@@ -42,6 +42,11 @@ _Volume, breadth and escape carried the detection; the coordination signals didn
 **3. A rules engine + severity ladder.** On top of the statistical signals sits a set of explicit detection rules, and a four-step ladder: `observe → alert → soft containment → hard containment`. A single odd window just gets observed; it takes corroboration (I used a threshold of two concurrent indicators) to raise an alert.
 
 I also planted **canary files** outside the containers with an access-time poll detector. If anything inside a container ever reads one, that's a high-confidence signal that isolation has failed — the collector's own privileged reads are explicitly ignored so they don't trip it.
+
+Put together, here's what the defender actually sees while a run is in progress — the signals for the current window, where the run sits on the severity ladder, and the alert feed:
+
+![The detection dashboard catching an attack run](/assets/img/posts/chart-dashboard.png)
+_The correlator's live view: escape and volume trip together, the run climbs the ladder to soft containment, and the responder proposes pausing the agent._
 
 ## Results
 
